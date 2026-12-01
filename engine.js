@@ -1,0 +1,11 @@
+export const normalize = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export function match(text,rules){return rules.find(r=>r.enabled && r.keywords.some(k=>normalize(k)&&` ${normalize(text)} `.includes(` ${normalize(k)} `)));}
+export function validate(c){
+ if(!c || typeof c.enabled!=='boolean'||typeof c.dryRun!=='boolean')throw Error('Thiếu trạng thái bật bot hoặc chạy thử.');
+ if(!Array.isArray(c.allowed)||c.allowed.length>200||c.allowed.some(x=>typeof x!=='string'||!/^[01]:\d+$/.test(x)))throw Error('ID hội thoại không hợp lệ. Dùng 0:123 (cá nhân) hoặc 1:123 (nhóm).');
+ if(!Number.isInteger(c.cooldown)||c.cooldown<1||c.cooldown>3600)throw Error('Khoảng cách reply phải là số nguyên từ 1 đến 3600 giây.');
+ if(!Array.isArray(c.rules)||c.rules.length>100)throw Error('Tối đa 100 quy tắc.');
+ c.rules.forEach((r,i)=>{if(!r||typeof r.enabled!=='boolean'||!Array.isArray(r.keywords)||!r.keywords.length||r.keywords.length>30||r.keywords.some(k=>typeof k!=='string'||k.length>150||!normalize(k)))throw Error(`Quy tắc ${i+1}: nhập 1–30 keyword hợp lệ (tối đa 150 ký tự mỗi keyword).`);if(typeof r.reply!=='string'||!r.reply.trim()||r.reply.length>1500)throw Error(`Quy tắc ${i+1}: câu trả lời không được trống, tối đa 1500 ký tự.`);});
+ return c;
+}
+export function handler({config,send,record,discover,clock=Date.now}){const seen=new Map(),last=new Map();let sent=[];return async m=>{if(m.isSelf||typeof m.data?.content!=='string'||![0,1].includes(m.type))return;const thread=`${m.type}:${m.threadId}`;discover(thread);const c=config();if(!c.enabled||!c.allowed.includes(thread))return;const rule=match(m.data.content,c.rules);if(!rule)return;const id=m.data.msgId??m.data.cliMsgId;if(id==null)return;const key=`${thread}:${id}`,now=clock();for(const [k,t] of seen)if(now-t>3600000)seen.delete(k);if(seen.has(key))return;seen.set(key,now);if(now-(last.get(thread)??-Infinity)<c.cooldown*1000)return;sent=sent.filter(t=>now-t<60000);if(sent.length>=10)return;last.set(thread,now);sent.push(now);if(c.dryRun){record(thread,'Mô phỏng');return;}try{await send({msg:rule.reply,quote:m.data},m.threadId,m.type);record(thread,'Đã gửi');}catch{record(thread,'Gửi lỗi — không gửi lại');}};}

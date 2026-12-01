@@ -1,0 +1,1 @@
+{"name":"zalo-keyword-v2","version":"2.1.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.js","test":"node --test"},"dependencies":{"zca-js":"2.4.0"}}
