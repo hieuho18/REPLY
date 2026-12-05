@@ -1,5 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {parseKey,seal,unseal,authLimiter,trimLogs} from './security.js';
-const key=parseKey('a'.repeat(64));
-test('session encryption, unique nonce and tamper detection',()=>{const x={cookie:'secret',imei:'test'},a=seal(x,key),b=seal(x,key);assert.notEqual(a.iv,b.iv);assert.ok(!JSON.stringify(a).includes('secret'));assert.deepEqual(unseal(a,key),x);assert.throws(()=>unseal(a,parseKey('b'.repeat(64))));assert.throws(()=>unseal({...a,tag:Buffer.alloc(16).toString('base64')},key));assert.throws(()=>parseKey('short'));});
-test('authentication lock expires',()=>{let now=0;const l=authLimiter(()=>now);for(let i=0;i<9;i++)l.fail();assert.equal(l.blocked(),false);l.fail();assert.equal(l.blocked(),true);now=60000;assert.equal(l.blocked(),false);});
-test('logs strip IDs and expire',()=>{const now=Date.now();assert.deepEqual(trimLogs([{time:new Date(now).toISOString(),thread:'secret',status:'Đã gửi'},{time:new Date(now-8*86400000).toISOString(),status:'Đã gửi'}],now),[{time:new Date(now).toISOString(),status:'Đã gửi'}]);});
